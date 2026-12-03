@@ -14,16 +14,18 @@ jobs:
             -configuration Release -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGN_ENTITLEMENTS="" SWIFT_TREAT_WARNINGS_AS_ERRORS=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=NO \
             > build.log 2>&1 || true
-          if [ ! -d "build/Build/Products/Release-iphoneos/Reloc.app" ]; then
+          APP_PATH=$(find build -name "Reloc.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -f "$APP_PATH/Reloc" ]; then
             echo "=== CHI TIET LOI ==="
-            grep -C 3 "error:" build.log || tail -n 30 build.log
+            grep -C 3 "error:" build.log || tail -n 35 build.log
             exit 1
           fi
           mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/Reloc.app Payload/
+          cp -R "$APP_PATH" Payload/
           zip -qr ../Reloc.ipa Payload
+          ls -lh ../Reloc.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Reloc-ipa
