@@ -8,14 +8,20 @@ jobs:
       - run: unzip -q Reloc-1.0.6.zip
       - run: |
           cd Reloc-1.0.6
-          set -o pipefail
+          python3 -c '
+          p = "Reloc/Core/Swift/RelocViewModel.swift"
+          s = open(p).read()
+          old = "let name = (json[\"name\"] as? String).flatMap { $0.isEmpty ? nil : $0 }"
+          new = "let rawName = json[\"name\"] as? String\nlet name: String? = (rawName == nil || rawName!.isEmpty) ? nil : rawName"
+          open(p, "w").write(s.replace(old, new))
+          '
           xcodebuild -project Reloc.xcodeproj -scheme Reloc \
             -configuration Release -sdk iphoneos -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            2>&1 | tee log.txt | grep "error:" || { tail -n 20 log.txt; exit 1; }
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Reloc.app Payload/
           zip -qr ../Reloc.ipa Payload
+          ls -lh ../Reloc.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Reloc-ipa
