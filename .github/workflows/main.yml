@@ -2,30 +2,20 @@ name: Build IPA
 on: workflow_dispatch
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: unzip -q Reloc-1.0.6.zip
       - run: |
           cd Reloc-1.0.6
-          sed -i '' 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/g' Reloc.xcodeproj/project.pbxproj
-          sed -i '' 's/DEVELOPMENT_TEAM = [^;]*;/DEVELOPMENT_TEAM = "";/g' Reloc.xcodeproj/project.pbxproj
+          set -o pipefail
           xcodebuild -project Reloc.xcodeproj -scheme Reloc \
             -configuration Release -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" \
-            SWIFT_TREAT_WARNINGS_AS_ERRORS=NO \
-            > build.log 2>&1 || true
-          APP_PATH=$(find build -name "Reloc.app" -type d | head -n 1)
-          if [ -z "$APP_PATH" ] || [ ! -f "$APP_PATH/Reloc" ]; then
-            echo "=== CHI TIET LOI ==="
-            grep -C 3 "error:" build.log || tail -n 35 build.log
-            exit 1
-          fi
+            2>&1 | tee log.txt | grep "error:" || { tail -n 20 log.txt; exit 1; }
           mkdir Payload
-          cp -R "$APP_PATH" Payload/
+          cp -R build/Build/Products/Release-iphoneos/Reloc.app Payload/
           zip -qr ../Reloc.ipa Payload
-          ls -lh ../Reloc.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Reloc-ipa
